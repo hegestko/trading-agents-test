@@ -1,6 +1,25 @@
 #cloud-config
-# Beim Anlegen des Hetzner-Servers unter "Cloud config" einfügen.
-# Installiert Docker, eine Firewall (nur SSH offen) und automatische Sicherheitsupdates.
+# Beim Anlegen des Hetzner-Servers ins Feld "Cloud config" kopieren.
+# VORHER: die zwei Zeilen mit DEIN_PUBLIC_KEY durch den Inhalt deiner Datei
+# ~/.ssh/id_ed25519.pub ersetzen (siehe docs/SETUP.md, Schritt 3).
+#
+# Was das macht:
+#  - legt den Benutzer "trader" an (Login nur mit SSH-Schlüssel, kein Passwort)
+#  - verbietet Login als root und Login mit Passwort
+#  - Firewall: nur SSH offen, das Dashboard ist von außen nicht erreichbar
+#  - fail2ban sperrt IPs, die SSH-Passwörter raten
+#  - automatische Sicherheitsupdates
+#  - Docker und Tailscale installieren, 2 GB Swap (hilft bei kleinen Servern)
+users:
+  - name: trader
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - DEIN_PUBLIC_KEY
+disable_root: true
+ssh_pwauth: false
 package_update: true
 package_upgrade: true
 packages:
@@ -8,10 +27,23 @@ packages:
   - docker-compose-v2
   - git
   - ufw
+  - fail2ban
   - unattended-upgrades
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-agentdesk.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AllowUsers trader
+      MaxAuthTries 3
 runcmd:
+  - fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
   - ufw default deny incoming
   - ufw default allow outgoing
   - ufw allow OpenSSH
   - ufw --force enable
-  - systemctl enable --now docker
+  - systemctl enable --now docker fail2ban
+  - usermod -aG docker trader
+  - systemctl restart ssh
+  - curl -fsSL https://tailscale.com/install.sh | sh

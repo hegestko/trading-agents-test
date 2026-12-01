@@ -1,7 +1,24 @@
+# Zwei Dienste, die sich den Ordner ./data teilen (SQLite-Archiv, Papierdepot).
+#   runner:    Zeitplan für Paper-Runden, wöchentliche Backtests, Telegram (falls Token gesetzt)
+#   dashboard: Web-Oberfläche, NUR auf 127.0.0.1 des Servers erreichbar.
+#              Vom PC aus über Tailscale oder SSH-Tunnel öffnen (docs/SETUP.md).
 services:
-  bot:
+  runner:
     build: .
+    command: ["agentdesk", "run"]
     env_file: .env
     volumes:
-      - ./data:/app/data   # Papierdepot, Journal, Entscheidungen bleiben beim Neustart erhalten
+      - ./data:/app/data
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    command: ["agentdesk", "dashboard"]
+    env_file: .env
+    environment:
+      DASHBOARD_ADDRESS: 0.0.0.0   # innerhalb des Containers; nach außen nur localhost, siehe ports
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:8501:8501"      # NICHT ändern auf "8501:8501", sonst ist das Dashboard öffentlich
     restart: unless-stopped

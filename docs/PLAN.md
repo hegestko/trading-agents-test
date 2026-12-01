@@ -7,10 +7,10 @@ Stand der Preise: 1. Dezember 2026, abgelesen auf den Seiten der Anbieter. Preis
 | Phase | Was | Kosten |
 |---|---|---|
 | 1 | Lokal klonen, ohne Konten testen (Mock-Agent, lokales Depot) | 0 |
-| 2 | Claude-Agent anschließen | ab 5 $ Guthaben, danach ca. 5 $ pro Monat |
+| 2 | Claude-Agent anschließen | ab 5 $ Guthaben, alle 30 Min. mit Haiku ca. 2 $ pro Monat |
 | 3 | Telegram-Bot | 0 |
 | 4 | Alpaca-Papierkonto (optional, statt lokalem Depot) | 0 |
-| 5 | Auf Hetzner dauerhaft laufen lassen | ca. 20 bis 25 € pro Monat |
+| 5 | Auf Hetzner dauerhaft laufen lassen, Dashboard, Auto-Deploy | ca. 21 $ pro Monat |
 | 6 | Wochen beobachten, Strategien vergleichen | |
 
 Echtgeld ist kein Teil dieses Plans.
@@ -63,61 +63,16 @@ TradingAgents ist teurer, weil viele Agenten diskutieren. Eine Drittanbieter-Sch
 Vorteil gegenüber dem lokalen Depot: Alpaca simuliert echte Ausführungen zu Marktzeiten und
 zeigt alles in einer schönen Oberfläche. Nachteil: Gebühren und Slippage werden nicht simuliert.
 
-## Phase 3: Hetzner-Server
+## Phase 3: Hetzner-Server, Dashboard, Auto-Deploy
 
-### Welcher Server
-
-Für den Bot reichen 2 vCPU und 2 bis 4 GB RAM. Die KI läuft bei Anthropic, nicht auf dem Server.
-
-Hetzner hat am 15. Juni 2026 die Preise stark erhöht, und die günstige CX-Reihe ist zur Zeit
-"nicht verfügbar". Stand heute:
-
-| Typ | Standort | Leistung | Preis pro Monat (ohne MwSt.) |
-|---|---|---|---|
-| **CPX22** (Empfehlung) | Deutschland oder Finnland | 2 vCPU, 4 GB, 80 GB | 19,49 € |
-| CX23 (falls wieder verfügbar) | Deutschland oder Finnland | 2 vCPU, 4 GB | 5,49 € |
-| CPX11 | USA | 2 vCPU, wohl 2 GB | 20,49 $ |
-
-Dazu kommen 0,50 € pro Monat für die IPv4-Adresse. Der Standort ist für Tagesdaten egal.
-Empfehlung: **CPX22 in Nürnberg oder Falkenstein**, Ubuntu 24.04. Wenn beim Bestellen CX23
-angeboten wird, reicht der auch und kostet ein Viertel.
-
-### Aufsetzen
-
-1. Auf hetzner.com/cloud ein Konto anlegen, ein Projekt erstellen.
-2. Auf deinem Rechner einen SSH-Schlüssel haben (`ssh-keygen -t ed25519`), den öffentlichen Teil
-   (`~/.ssh/id_ed25519.pub`) bei Hetzner unter "Security, SSH Keys" hinterlegen.
-3. Server anlegen: Ubuntu 24.04, Typ wie oben, SSH-Key auswählen. Unter "Cloud config" den
-   Inhalt von `deploy/hetzner-cloud-init.yaml` einfügen. Das installiert Docker und eine Firewall.
-4. Einloggen und das Repo holen. Weil es privat ist, brauchst du auf dem Server einen
-   GitHub-Zugang, am einfachsten einen "Deploy Key" (Repo, Settings, Deploy keys, nur Lesen):
-
-   ```bash
-   ssh root@DEINE_SERVER_IP
-   ssh-keygen -t ed25519 -f ~/.ssh/github -N ""
-   cat ~/.ssh/github.pub    # bei GitHub als Deploy Key eintragen
-   GIT_SSH_COMMAND="ssh -i ~/.ssh/github" git clone git@github.com:hegestko/trading-agents-test.git
-   cd trading-agents-test
-   cp .env.example .env && nano .env   # Keys eintragen
-   docker compose up -d --build
-   docker compose logs -f              # mit Strg+C raus, der Bot läuft weiter
-   ```
-
-5. In Telegram `/status` schicken. Antwortet der Bot, läuft alles.
-
-### Updates einspielen
-
-```bash
-cd trading-agents-test
-GIT_SSH_COMMAND="ssh -i ~/.ssh/github" git pull
-docker compose up -d --build
-```
+Komplette Anleitung mit Kosten: [SETUP.md](SETUP.md). Empfehlung: Hetzner CPX11 in Ashburn (USA),
+20,49 $ im Monat. Falls nicht verfügbar: CPX22 in Nürnberg, 19,49 €.
 
 ## Phase 4: beobachten und lernen
 
 1. **Woche 1:** `AUTO_TRADE=false`. Jeden Tag `/runde` im Telegram: was würde der Agent tun und warum?
 2. **Woche 2 bis 4:** `/weiter` schaltet die automatische Runde ein (Werktags 15:30 New York).
-   Ergebnisse kommen aufs Handy, alles landet in `data/journal.csv` und `data/decisions.jsonl`.
+   Ergebnisse kommen aufs Handy und ins Dashboard, alles landet im Archiv `data/agentdesk.db`.
 3. **Vergleichen:** Die GitHub Action `leaderboard` rechnet jeden Freitag die Rangliste der
    Strategien neu (`results/leaderboard.md`). Passt der Agent besser als eine einfache
    Trendregel? Wenn nicht, ist das auch ein Ergebnis.

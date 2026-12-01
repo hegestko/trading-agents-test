@@ -22,6 +22,8 @@ claude = ["anthropic>=2.0"]
 alpaca = ["alpaca-py>=0.40"]
 # TradingAgents (Python-Version 0.7.x von TauricResearch)
 tradingagents = ["tradingagents @ git+https://github.com/TauricResearch/TradingAgents.git@v0.7.1"]
+# Web-Dashboard
+ui = ["streamlit>=1.40"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]

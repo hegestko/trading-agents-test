@@ -1,0 +1,52 @@
+# Bei jedem Push auf main: Tests, dann per SSH auf den Hetzner-Server deployen.
+# Ohne die Secrets HETZNER_HOST, HETZNER_USER, HETZNER_SSH_KEY, HETZNER_KNOWN_HOSTS
+# wird der Deploy-Schritt einfach übersprungen (siehe docs/SETUP.md, Schritt 9).
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+        env:
+          OFFLINE: "1"
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Secrets vorhanden?
+        id: check
+        env:
+          HOST: ${{ secrets.HETZNER_HOST }}
+        run: |
+          if [ -z "$HOST" ]; then
+            echo "::notice::Keine Hetzner-Secrets gesetzt, Deploy übersprungen."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy per SSH
+        if: steps.check.outputs.skip != 'true'
+        env:
+          HOST: ${{ secrets.HETZNER_HOST }}
+          USER: ${{ secrets.HETZNER_USER }}
+          KEY: ${{ secrets.HETZNER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Der Schlüssel darf auf dem Server nur deploy/deploy.sh ausführen (forced command).
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes "${USER:-trader}@$HOST" deploy
+          rm -f ~/.ssh/deploy_key

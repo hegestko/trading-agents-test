@@ -39,7 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     pa = sub.add_parser("papers", help="neue Papers von arXiv")
     pa.add_argument("--topic", default="llm", help="llm, momentum, all oder eigene arXiv-Suche")
 
-    sub.add_parser("bot", help="Telegram-Bot starten")
+    sub.add_parser("run", help="Dauerläufer: Zeitplan für Paper-Runden plus Telegram (falls Token gesetzt)")
+    sub.add_parser("bot", help="wie run (alter Name)")
+    sub.add_parser("dashboard", help="Web-Dashboard starten (http://localhost:8501)")
 
     args = p.parse_args(argv)
     if args.offline:
@@ -60,7 +62,10 @@ def main(argv: list[str] | None = None) -> int:
         from agentdesk.agents import make_agent
         from agentdesk.brokers import make_broker
 
-        r = live.run_cycle(s, make_agent(s.agent, s), make_broker(s), execute=args.execute)
+        from agentdesk.store import Store
+
+        store = Store(s.data_dir)
+        r = live.run_cycle(s, make_agent(s.agent, s, store), make_broker(s), execute=args.execute, store=store)
         print(live.format_cycle(r))
     elif args.cmd == "status":
         from agentdesk import live
@@ -71,7 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         from agentdesk import pipeline
 
         tickers = [t.strip().upper() for t in args.tickers.split(",")] if args.tickers else s.watchlist
-        md = pipeline.report(tickers, args.start or pipeline.default_start(10))
+        from agentdesk.store import Store
+
+        md = pipeline.report(tickers, args.start or pipeline.default_start(10), store=Store(s.data_dir))
         if args.out:
             Path(args.out).parent.mkdir(parents=True, exist_ok=True)
             Path(args.out).write_text(md)
@@ -100,13 +107,20 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         papers.save(ps, s.data_dir / "papers.json")
         print(papers.format_list(ps, 15))
-    elif args.cmd == "bot":
+    elif args.cmd in ("run", "bot"):
         import logging
 
-        from agentdesk.bot.telegram import Bot
+        from agentdesk.bot.telegram import Runner
 
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-        Bot(s).run_forever()
+        Runner(s).run_forever()
+    elif args.cmd == "dashboard":
+        import subprocess
+
+        app = Path(__file__).parent / "dashboard" / "app.py"
+        return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app),
+                                "--server.address", os.getenv("DASHBOARD_ADDRESS", "127.0.0.1"),
+                                "--server.port", "8501", "--browser.gatherUsageStats", "false"])
     return 0
 
 

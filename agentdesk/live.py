@@ -15,7 +15,7 @@ from agentdesk.risk import plan_orders
 
 
 def run_cycle(settings: Settings, agent, broker, tickers: list[str] | None = None,
-              execute: bool = True, as_of: str | None = None) -> dict:
+              execute: bool = True, as_of: str | None = None, store=None) -> dict:
     day = as_of or date.today().isoformat()
     tickers = tickers or settings.watchlist
     positions = broker.positions()
@@ -23,7 +23,11 @@ def run_cycle(settings: Settings, agent, broker, tickers: list[str] | None = Non
     decisions, errors = [], []
     for t in tickers:
         try:
-            decisions.append(agent.decide(t, day, positions.get(t, {}).get("qty", 0.0)))
+            d = agent.decide(t, day, positions.get(t, {}).get("qty", 0.0))
+            decisions.append(d)
+            if store is not None:
+                usage = dict(getattr(agent, "last_usage", {}) or {})
+                store.add_decision(d, usage, float(usage.get("cost_usd", 0.0)))
         except Exception as exc:  # ein Ticker darf die Runde nicht abbrechen
             errors.append(f"{t}: {exc}")
     orders = plan_orders(decisions, positions, broker.cash(), prices, settings, broker.trades_today(day))
@@ -31,7 +35,10 @@ def run_cycle(settings: Settings, agent, broker, tickers: list[str] | None = Non
     if execute:
         for o in orders:
             try:
-                fills.append(broker.submit(o, prices[o.ticker], day))
+                f = broker.submit(o, prices[o.ticker], day)
+                fills.append(f)
+                if store is not None:
+                    store.add_fill(f, broker.name)
             except Exception as exc:
                 errors.append(f"{o.ticker}: {exc}")
 
@@ -39,8 +46,11 @@ def run_cycle(settings: Settings, agent, broker, tickers: list[str] | None = Non
     with (settings.data_dir / "decisions.jsonl").open("a") as f:
         for d in decisions:
             f.write(json.dumps(d.to_dict(), ensure_ascii=False) + "\n")
+    equity = broker.equity(prices)
+    if store is not None and execute:
+        store.add_equity(broker.name, equity, broker.cash())
     return {"day": day, "decisions": decisions, "orders": orders, "fills": fills, "errors": errors,
-            "equity": broker.equity(prices), "executed": execute}
+            "equity": equity, "executed": execute}
 
 
 def format_cycle(r: dict) -> str:

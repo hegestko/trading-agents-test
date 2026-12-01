@@ -6,7 +6,7 @@ COPY pyproject.toml ./
 COPY agentdesk ./agentdesk
 # Standard: Claude-Agent und Alpaca-Papierkonto. Mit TradingAgents:
 #   docker compose build --build-arg EXTRAS=claude,alpaca,tradingagents
-ARG EXTRAS=claude,alpaca
+ARG EXTRAS=claude,alpaca,ui
 RUN pip install --no-cache-dir ".[${EXTRAS}]"
 ENV DATA_DIR=/app/data
-CMD ["agentdesk", "bot"]
+CMD ["agentdesk", "run"]

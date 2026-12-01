@@ -83,3 +83,24 @@ STRATEGIES: dict[str, Strategy] = {
                  "Investiert, wenn das Asset über 12 Monate gestiegen ist, sonst Cash.", _dual_momentum_abs),
     ]
 }
+
+
+def all_strategies(store=None) -> dict[str, Strategy]:
+    """Eingebaute Strategien plus die im Dashboard angelegten Regel-Strategien."""
+    out = dict(STRATEGIES)
+    if store is None:
+        return out
+    from agentdesk.strategies.rules import weights_from_spec
+
+    for row in store.strategies():
+        if row["kind"] == "rules" and row["spec"]:
+            spec = row["spec"]
+            out[row["name"]] = Strategy(row["name"], row["title"] or row["name"], row["paper"] or "eigene Idee",
+                                        row["idea"] or "", lambda df, spec=spec: weights_from_spec(df, spec))
+    return out
+
+
+def sync_builtin(store) -> None:
+    """Eingebaute Strategien ins Archiv schreiben, damit das Dashboard sie kennt."""
+    for s in STRATEGIES.values():
+        store.upsert_strategy(s.name, s.title, s.paper, s.idea, "builtin")

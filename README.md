@@ -3,7 +3,9 @@
 Ein Spielplatz für **agentic Trading mit Papiergeld**. Ein KI-Agent schaut sich Kurse,
 Kennzahlen und News an und entscheidet KAUFEN, HALTEN oder VERKAUFEN. Eine feste
 Risikoschicht macht daraus kleine Orders in einem **Papierdepot**. Gesteuert wird das
-Ganze per Kommandozeile oder per Telegram vom Handy.
+Ganze über ein **Web-Dashboard**, per Telegram vom Handy oder per Kommandozeile.
+
+**Einrichten auf dem Server (heute, mit Kosten): [docs/SETUP.md](docs/SETUP.md)**
 
 Dazu gibt es eine **Pipeline**: Strategien aus bekannten Papers werden über 10 Jahre
 getestet, in einer Rangliste verglichen, und du siehst, welche gerade investiert ist.
@@ -38,8 +40,9 @@ Du brauchst Python 3.11 oder neuer.
 git clone https://github.com/hegestko/trading-agents-test.git
 cd trading-agents-test
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[claude,alpaca,dev]"
+pip install -e ".[claude,alpaca,ui,dev]"
 cp .env.example .env
+agentdesk dashboard                         # Web-Dashboard auf http://localhost:8501
 ```
 
 Erst ohne Konto und ohne Kosten testen (Mock-Agent, lokales Papierdepot):
@@ -84,35 +87,44 @@ agentdesk --agent claude agent-backtest SPY --start 2025-01-01 --every 10 --max-
 | `agentdesk leaderboard [--tickers ..] [--start ..] [--out datei.md]` | Strategien vergleichen |
 | `agentdesk agent-backtest TICKER --start ..` | Agent historisch testen |
 | `agentdesk papers [--topic llm]` | arXiv-Papers |
-| `agentdesk bot` | Telegram-Bot starten |
+| `agentdesk run` | Dauerläufer: Zeitplan (alle X Minuten oder täglich), wöchentliche Backtests, Telegram |
+| `agentdesk dashboard` | Web-Dashboard: Live-Depot, Rangliste, Strategie-Labor, Einstellungen |
 
 `--offline` vor dem Befehl nutzt erfundene Kurse, z. B. wenn Yahoo nicht erreichbar ist.
 
 ## Telegram
 
 Befehle im Chat: `/status`, `/frage NVDA`, `/runde` (Vorschau), `/handeln` (Paper-Orders),
-`/rangliste`, `/papers`, `/watchlist SPY,AAPL`, `/pause`, `/weiter`. Mit `AUTO_TRADE=true`
-läuft jeden Werktag um 15:30 New Yorker Zeit automatisch eine Runde und du bekommst das
-Ergebnis aufs Handy. Einrichtung in [docs/PLAN.md](docs/PLAN.md).
+`/rangliste`, `/papers`, `/watchlist SPY,AAPL`, `/agent claude`, `/pause`, `/weiter`. Mit
+`AUTO_TRADE=true` läuft an Werktagen automatisch eine Runde (alle `INTERVAL_MIN` Minuten während
+der Börsenzeit oder einmal täglich) und du bekommst eine Nachricht, wenn gehandelt wurde.
 
 ## Server (Hetzner)
 
-`docker compose up -d --build` startet den Bot dauerhaft. Schritt für Schritt in [docs/PLAN.md](docs/PLAN.md).
+Zwei Docker-Dienste: `runner` (Zeitplan, Telegram) und `dashboard` (nur über Tailscale oder
+SSH-Tunnel erreichbar). Jeder Push auf `main` wird per GitHub Actions getestet und deployt.
+Schritt für Schritt mit Kosten und Sicherheit: [docs/SETUP.md](docs/SETUP.md).
+Was man bei TradingAgents einstellt: [docs/TRADINGAGENTS.md](docs/TRADINGAGENTS.md).
 
 ## Aufbau
 
 ```
 agentdesk/
   agents/         mock, claude, tradingagents
-  strategies/     regelbasierte Strategien aus Papers
+  strategies/     regelbasierte Strategien aus Papers, rules.py für eigene Regeln aus dem Dashboard
+  store.py        Archiv (SQLite): Strategien, Backtests, Entscheidungen, Orders, Depotverlauf
+  dashboard/      Web-Dashboard (Streamlit)
   backtest.py     Tages-Backtest und Kennzahlen
   pipeline.py     Rangliste, "was läuft gerade", Agent-Backtest
   risk.py         Positionsgröße, Stop-Loss, nur long
   brokers/        lokales Papierdepot, Alpaca Paper
   live.py         eine Handelsrunde
-  bot/telegram.py Telegram-Steuerung
+  bot/telegram.py Dauerläufer: Zeitplan plus Telegram-Steuerung
   research/       arXiv-Papers
-docs/PLAN.md      was du anlegen und mieten musst, Schritt für Schritt
+docs/SETUP.md     Hetzner, Tailscale, Dashboard, Auto-Deploy, Kosten, Sicherheit
+docs/TRADINGAGENTS.md  Einstellungen von TradingAgents einfach erklärt
+docs/PLAN.md      Phasen-Plan und Accounts
+deploy/           Cloud-Config für Hetzner, Deploy-Skript
 docs/RESEARCH.md  TradingAgents und Alternativen im Vergleich
 ```
 

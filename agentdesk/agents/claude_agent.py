@@ -19,6 +19,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from agentdesk import data
+from agentdesk.config import cost_usd
 from agentdesk.indicators import snapshot
 from agentdesk.signals import Action, Decision
 
@@ -116,7 +117,7 @@ class ClaudeAgent:
             "role": "user",
             "content": f"Ticker: {ticker}\nAs-of date: {as_of}\nDecide BUY, HOLD or SELL for the paper portfolio.",
         }]
-        self.last_usage = {"input_tokens": 0, "output_tokens": 0}
+        self.last_usage = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
         for _ in range(self.max_turns):
             response = self.client.beta.messages.create(
                 model=self.model,
@@ -131,6 +132,8 @@ class ClaudeAgent:
             )
             self.last_usage["input_tokens"] += response.usage.input_tokens
             self.last_usage["output_tokens"] += response.usage.output_tokens
+            self.last_usage["cost_usd"] = cost_usd(self.model, self.last_usage["input_tokens"],
+                                                   self.last_usage["output_tokens"])
 
             if response.stop_reason == "refusal":
                 return Decision(ticker, as_of, Action.HOLD, 0.0, "Modell hat abgelehnt, daher HOLD", self.name)

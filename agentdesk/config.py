@@ -19,6 +19,19 @@ load_dotenv()
 PAPER_ONLY = True
 ALLOW_SHORT = False
 
+# API-Preise in US-Dollar pro 1 Million Tokens (Eingabe, Ausgabe), Stand 1. Dez 2026.
+# Nur für die Kostenanzeige im Dashboard. Quelle: platform.claude.com, Seite "Pricing".
+PRICES_PER_MTOK = {
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-sonnet-5": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
+
+
+def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
+    pin, pout = PRICES_PER_MTOK.get(model, (2.00, 10.00))
+    return (input_tokens * pin + output_tokens * pout) / 1_000_000
+
 
 def _list(name: str, default: str) -> list[str]:
     raw = os.getenv(name, default)
@@ -53,6 +66,8 @@ class Settings:
     stop_loss_pct: float = 0.08
     max_trades_per_day: int = 5
     run_time_et: str = "15:30"
+    schedule: str = "daily"  # daily (einmal am Tag um run_time_et) oder interval (alle interval_min Minuten)
+    interval_min: int = 30
     auto_trade: bool = False
     data_dir: Path = Path("data")
     telegram_token: str = ""
@@ -70,6 +85,8 @@ class Settings:
             stop_loss_pct=_float("STOP_LOSS_PCT", 0.08),
             max_trades_per_day=_int("MAX_TRADES_PER_DAY", 5),
             run_time_et=os.getenv("RUN_TIME_ET", "15:30").strip(),
+            schedule=os.getenv("SCHEDULE", "daily").strip().lower(),
+            interval_min=_int("INTERVAL_MIN", 30),
             auto_trade=_bool("AUTO_TRADE", False),
             data_dir=Path(os.getenv("DATA_DIR", "data")),
             telegram_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
