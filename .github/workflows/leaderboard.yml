@@ -1,0 +1,26 @@
+name: leaderboard
+# Einmal pro Woche (und per Knopf unter "Actions") die Strategien mit echten Yahoo-Daten
+# vergleichen und das Ergebnis als results/leaderboard.md ins Repo schreiben.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 22 * * 5"   # freitags 22:00 UTC, nach US-Börsenschluss
+permissions:
+  contents: write
+jobs:
+  leaderboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: agentdesk leaderboard --tickers SPY,QQQ,AAPL,MSFT,NVDA --out results/leaderboard.md
+      - name: Ergebnis speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/leaderboard.md
+          git diff --cached --quiet || git commit -m "Rangliste aktualisiert"
+          git push

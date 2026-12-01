@@ -1,0 +1,17 @@
+#cloud-config
+# Beim Anlegen des Hetzner-Servers unter "Cloud config" einfügen.
+# Installiert Docker, eine Firewall (nur SSH offen) und automatische Sicherheitsupdates.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+  - ufw
+  - unattended-upgrades
+runcmd:
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow OpenSSH
+  - ufw --force enable
+  - systemctl enable --now docker
